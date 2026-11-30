@@ -115,7 +115,6 @@ void InputTextWindow(char c) {
   layer_manager->Draw(text_window_layer_id);
 }
 
-// #@@range_begin(taskb_window)
 std::shared_ptr<Window> task_b_window;
 unsigned int task_b_window_layer_id;
 void InitializeTaskBWindow() {
@@ -131,7 +130,6 @@ void InitializeTaskBWindow() {
 
   layer_manager->UpDown(task_b_window_layer_id, std::numeric_limits<int>::max());
 }
-// #@@range_end(taskb_window)
 
 // #@@range_begin(task_context)
 struct TaskContext {
@@ -145,6 +143,7 @@ struct TaskContext {
 alignas(16) TaskContext task_b_ctx, task_a_ctx;
 // #@@range_end(task_context)
 
+// #@@range_begin(create_context)
 void CreateContext(TaskContext& ctx, uint64_t stack_top, void (*f)(), int64_t arg1, int64_t arg2) {
   memset(&ctx, 0, sizeof(ctx));
   ctx.rip = reinterpret_cast<uint64_t>(f);
@@ -160,8 +159,9 @@ void CreateContext(TaskContext& ctx, uint64_t stack_top, void (*f)(), int64_t ar
   // MXCSR のすべての例外をマスクする
   *reinterpret_cast<uint32_t*>(&ctx.fxsave_area[24]) = 0x1f80;
 }
+// #@@range_end(create_context)
 
-// #@@range_begin(taskb_func)
+// #@@range_begin(taskb)
 void TaskB(int task_id, int data) {
   printk("TaskB: task_id=%d, data=%d\n", task_id, data);
   char str[128];
@@ -176,7 +176,7 @@ void TaskB(int task_id, int data) {
     SwitchContext(&task_a_ctx, &task_b_ctx);
   }
 }
-// #@@range_end(taskb_func)
+// #@@range_end(taskb)
 
 std::deque<Message>* main_queue;
 
@@ -222,11 +222,11 @@ extern "C" void KernelMainNewStack(
   __asm__("sti");
   bool textbox_cursor_visible = false;
 
-  // #@@range_begin(init_taskb)
+  // #@@range_begin(initialize_taskb)
   std::vector<uint64_t> task_b_stack(1024);
   uint64_t task_b_stack_end = reinterpret_cast<uint64_t>(&task_b_stack[1024]);
   CreateContext(task_b_ctx, task_b_stack_end, (void(*)())TaskB, 1, 42);
-  // #@@range_end(init_taskb)
+  // #@@range_end(initialize_taskb)
 
   char str[128];
 
