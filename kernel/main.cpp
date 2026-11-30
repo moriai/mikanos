@@ -8,7 +8,6 @@
 #include <cstddef>
 #include <cstdio>
 
-#include <array>
 #include <deque>
 #include <limits>
 #include <numeric>
@@ -34,6 +33,7 @@
 #include "timer.hpp"
 #include "acpi.hpp"
 #include "keyboard.hpp"
+#include "task.hpp"
 
 int printk(const char* format, ...) {
   va_list ap;
@@ -131,39 +131,8 @@ void InitializeTaskBWindow() {
   layer_manager->UpDown(task_b_window_layer_id, std::numeric_limits<int>::max());
 }
 
-// #@@range_begin(task_context)
-struct TaskContext {
-  uint64_t cr3, rip, rflags, reserved1; // offset 0x00
-  uint64_t cs, ss, fs, gs; // offset 0x20
-  uint64_t rax, rbx, rcx, rdx, rdi, rsi, rsp, rbp; // offset 0x40
-  uint64_t r8, r9, r10, r11, r12, r13, r14, r15; // offset 0x80
-  std::array<uint8_t, 512> fxsave_area; // offset 0xc0
-} __attribute__((packed));
-
-alignas(16) TaskContext task_b_ctx, task_a_ctx;
-// #@@range_end(task_context)
-
-// #@@range_begin(create_context)
-void CreateContext(TaskContext& ctx, uint64_t stack_top, void (*f)(), int64_t arg1, int64_t arg2) {
-  memset(&ctx, 0, sizeof(ctx));
-  ctx.rip = reinterpret_cast<uint64_t>(f);
-  ctx.rdi = arg1;
-  ctx.rsi = arg2;
-
-  ctx.cr3 = GetCR3();
-  ctx.rflags = 0x202;
-  ctx.cs = kKernelCS;
-  ctx.ss = kKernelSS;
-  ctx.rsp = stack_top;
-
-  // MXCSR のすべての例外をマスクする
-  *reinterpret_cast<uint32_t*>(&ctx.fxsave_area[24]) = 0x1f80;
-}
-// #@@range_end(create_context)
-
-// #@@range_begin(taskb)
-void TaskB(int task_id, int data) {
-  printk("TaskB: task_id=%d, data=%d\n", task_id, data);
+void TaskB(uint64_t task_id, int64_t data) {
+  printk("TaskB: task_id=%lu, data=%lu\n", task_id, data);
   char str[128];
   int count = 0;
   while (true) {
@@ -172,11 +141,15 @@ void TaskB(int task_id, int data) {
     FillRectangle(*task_b_window->Writer(), {24, 28}, {8 * 10, 16}, {0xc6, 0xc6, 0xc6});
     WriteString(*task_b_window->Writer(), {24, 28}, str, {0, 0, 0});
     layer_manager->Draw(task_b_window_layer_id);
-
-    SwitchContext(&task_a_ctx, &task_b_ctx);
   }
 }
-// #@@range_end(taskb)
+
+// #@@range_begin(taskc)
+void TaskIdle(uint64_t task_id, int64_t data) {
+  printk("TaskIdle: task_id=%lu, data=%lx\n", task_id, data);
+  while (true) __asm__("hlt");
+}
+// #@@range_end(taskc)
 
 std::deque<Message>* main_queue;
 
@@ -222,11 +195,12 @@ extern "C" void KernelMainNewStack(
   __asm__("sti");
   bool textbox_cursor_visible = false;
 
-  // #@@range_begin(initialize_taskb)
-  std::vector<uint64_t> task_b_stack(1024);
-  uint64_t task_b_stack_end = reinterpret_cast<uint64_t>(&task_b_stack[1024]);
-  CreateContext(task_b_ctx, task_b_stack_end, (void(*)())TaskB, 1, 42);
-  // #@@range_end(initialize_taskb)
+  // #@@range_begin(call_inittask)
+  InitializeTask();
+  task_manager->NewTask().InitContext(TaskB, 45);
+  task_manager->NewTask().InitContext(TaskIdle, 0xdeadbeef);
+  task_manager->NewTask().InitContext(TaskIdle, 0xcafebabe);
+  // #@@range_end(call_inittask)
 
   char str[128];
 
@@ -240,14 +214,11 @@ extern "C" void KernelMainNewStack(
     WriteString(*main_window->Writer(), {24, 28}, str, {0, 0, 0});
     layer_manager->Draw(main_window_layer_id);
 
-    // #@@range_begin(switch_to_taskb)
     __asm__("cli");
     if (main_queue->size() == 0) {
-      __asm__("sti");
-      SwitchContext(&task_b_ctx, &task_a_ctx);
+      __asm__("sti\n\thlt");
       continue;
     }
-    // #@@range_end(switch_to_taskb)
 
     Message msg = main_queue->front();
     main_queue->pop_front();
