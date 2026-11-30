@@ -53,7 +53,7 @@ unsigned int main_window_layer_id;
 void InitializeMainWindow() {
   main_window = std::make_shared<Window>(
       160, 52, screen_config.pixel_format);
-  DrawWindow(*main_window->Writer(), "Hello Window");
+  DrawWindow(*main_window->Writer(), "Task A Window");
 
   main_window_layer_id = layer_manager->NewLayer()
     .SetWindow(main_window)
@@ -145,6 +145,22 @@ struct TaskContext {
 alignas(16) TaskContext task_b_ctx, task_a_ctx;
 // #@@range_end(task_context)
 
+void CreateContext(TaskContext& ctx, uint64_t stack_top, void (*f)(), int64_t arg1, int64_t arg2) {
+  memset(&ctx, 0, sizeof(ctx));
+  ctx.rip = reinterpret_cast<uint64_t>(f);
+  ctx.rdi = arg1;
+  ctx.rsi = arg2;
+
+  ctx.cr3 = GetCR3();
+  ctx.rflags = 0x202;
+  ctx.cs = kKernelCS;
+  ctx.ss = kKernelSS;
+  ctx.rsp = stack_top;
+
+  // MXCSR のすべての例外をマスクする
+  *reinterpret_cast<uint32_t*>(&ctx.fxsave_area[24]) = 0x1f80;
+}
+
 // #@@range_begin(taskb_func)
 void TaskB(int task_id, int data) {
   printk("TaskB: task_id=%d, data=%d\n", task_id, data);
@@ -209,20 +225,7 @@ extern "C" void KernelMainNewStack(
   // #@@range_begin(init_taskb)
   std::vector<uint64_t> task_b_stack(1024);
   uint64_t task_b_stack_end = reinterpret_cast<uint64_t>(&task_b_stack[1024]);
-
-  memset(&task_b_ctx, 0, sizeof(task_b_ctx));
-  task_b_ctx.rip = reinterpret_cast<uint64_t>(TaskB);
-  task_b_ctx.rdi = 1;
-  task_b_ctx.rsi = 42;
-
-  task_b_ctx.cr3 = GetCR3();
-  task_b_ctx.rflags = 0x202;
-  task_b_ctx.cs = kKernelCS;
-  task_b_ctx.ss = kKernelSS;
-  task_b_ctx.rsp = (task_b_stack_end & ~0xflu) - 8;
-
-  // MXCSR のすべての例外をマスクする
-  *reinterpret_cast<uint32_t*>(&task_b_ctx.fxsave_area[24]) = 0x1f80;
+  CreateContext(task_b_ctx, task_b_stack_end, (void(*)())TaskB, 1, 42);
   // #@@range_end(init_taskb)
 
   char str[128];
