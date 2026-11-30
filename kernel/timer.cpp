@@ -55,6 +55,7 @@ void TimerManager::AddTimer(const Timer& timer) {
   timers_.push(timer);
 }
 
+// #@@range_begin(task_timer)
 bool TimerManager::Tick() {
   ++tick_;
 
@@ -82,10 +83,12 @@ bool TimerManager::Tick() {
 
   return task_timer_timeout;
 }
+// #@@range_end(task_timer)
 
 TimerManager* timer_manager;
 unsigned long lapic_timer_freq;
 
+// #@@range_begin(lapic_timer_interrupt)
 void LAPICTimerOnInterrupt() {
   const bool task_timer_timeout = timer_manager->Tick();
   NotifyEndOfInterrupt();
@@ -94,3 +97,4 @@ void LAPICTimerOnInterrupt() {
     task_manager->SwitchTask();
   }
 }
+// #@@range_end(lapic_timer_interrupt)
