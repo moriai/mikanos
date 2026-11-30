@@ -53,7 +53,7 @@ unsigned int main_window_layer_id;
 void InitializeMainWindow() {
   main_window = std::make_shared<Window>(
       160, 52, screen_config.pixel_format);
-  DrawWindow(*main_window->Writer(), "Task A Window");
+  DrawWindow(*main_window->Writer(), "TaskA Window");
 
   main_window_layer_id = layer_manager->NewLayer()
     .SetWindow(main_window)
