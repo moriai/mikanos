@@ -9,6 +9,6 @@ sed -E '
 ' mikanos.hpp > mikanos_calls.cpp
 
 awk '/^auto/ {printf " T %s$\n", $2}' mikanos_calls.cpp > mikanos_symbols.txt
-nm -g ../../kernel/kernel.elf | grep -f mikanos_symbols.txt | awk '{printf "#define SYM_%s 0x%s\n", $3, $1}' > mikanos_symbols.hpp
+nm -g "$1" | grep -f mikanos_symbols.txt | awk '{printf "#define SYM_%s 0x%s\n", $3, $1}' > mikanos_symbols.hpp
 
 cat mikanos_symbols.hpp mikanos_calls.cpp > libmikanos.cpp

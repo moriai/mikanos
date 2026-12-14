@@ -1,4 +1,4 @@
-TARGETS = kernel $(dir $(wildcard apps/*/Makefile))
+TARGETS = kernel apps $(dir $(wildcard apps/*/Makefile))
 
 .PHONY: all clean distclean run $(TARGETS)
 
