@@ -22,6 +22,7 @@ class Terminal {
   unsigned int LayerID() const { return layer_id_; }
   Rectangle<int> BlinkCursor();
   Rectangle<int> InputKey(uint8_t modifier, uint8_t keycode, char ascii);
+  void Print(const char* s);
 
  private:
   std::shared_ptr<ToplevelWindow> window_;
@@ -38,7 +39,6 @@ class Terminal {
 
   void ExecuteLine();
   void ExecuteFile(const fat::DirectoryEntry& file_entry, char* command, char* first_arg);
-  void Print(const char* s);
   void Print(char c);
 
   std::deque<std::array<char, kLineMax>> cmd_history_{};

@@ -1,10 +1,10 @@
-// #@@range_begin(include_stdlib)
+#include "mikanos.hpp"
 #include <cstring>
 #include <cstdlib>
+#include <cstdio>
 
 int stack_ptr;
 long stack[100];
-// #@@range_end(include_stdlib)
 
 long Pop() {
   long value = stack[stack_ptr];
@@ -19,6 +19,7 @@ void Push(long value) {
 
 extern "C" int main(int argc, char** argv) {
   stack_ptr = -1;
+  char buf[100];
 
   for (int i = 1; i < argc; ++i) {
     if (strcmp(argv[i], "+") == 0) {
@@ -37,5 +38,10 @@ extern "C" int main(int argc, char** argv) {
   if (stack_ptr < 0) {
     return 0;
   }
-  return static_cast<int>(Pop());
+
+  long result = Pop();
+  sprintf(buf, "Result: %ld\n", result);
+  Print(buf);
+
+  return static_cast<int>(result);
 }

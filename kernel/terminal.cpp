@@ -42,6 +42,8 @@ std::vector<char*> MakeArgVector(char* command, char* first_arg) {
 
 } // namespace
 
+Terminal *current_terminal;
+
 Terminal::Terminal() {
   window_ = std::make_shared<ToplevelWindow>(
       kColumns * 8 + 8 + ToplevelWindow::kMarginX,
@@ -54,6 +56,8 @@ Terminal::Terminal() {
     .SetWindow(window_)
     .SetDraggable(true)
     .ID();
+
+  current_terminal = this;
 
   Print(">");
   cmd_history_.resize(8);
@@ -244,6 +248,8 @@ void Terminal::ExecuteFile(const fat::DirectoryEntry& file_entry, char* command,
     cluster = fat::NextCluster(cluster);
   }
 
+  current_terminal = this;
+
   auto elf_header = reinterpret_cast<Elf64_Ehdr*>(&file_buf[0]);
   if (memcmp(elf_header->e_ident, "\x7f" "ELF", 4) != 0) {
     using Func = void ();
@@ -370,4 +376,8 @@ void TaskTerminal(uint64_t task_id, int64_t data) {
       break;
     }
   }
+}
+
+extern "C" void Print(const char* s) {
+  current_terminal->Print(s);
 }
