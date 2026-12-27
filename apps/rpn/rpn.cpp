@@ -1,4 +1,4 @@
-#include "mikanos.hpp"
+#include "mikanos.h"
 #include <cstring>
 #include <cstdlib>
 #include <cstdio>

@@ -10,17 +10,18 @@ LDFLAGS += --entry main -z norelro --image-base 0 --static -pie
 .PHONY: all
 all: $(TARGET)
 
-libmikanos.a: libmikanos.o
+libmikanos.a: funcall.o
 	ar rcs $@ $<
 
 %.o: %.cpp Makefile
 	clang++ $(CPPFLAGS) $(CXXFLAGS) -c $< -o $@
 
-libmikanos.o: libmikanos.cpp Makefile
+%.o: %.asm Makefile
+	nasm -f elf64 -o $@ $<
 
-libmikanos.cpp: $(KERNEL)
-	./genlibmikanos.sh $<
+funcall.asm: $(KERNEL) mikanos.h
+	./genfuncall.sh $<
 
 .PHONY: clean distclean
 clean distclean:
-	-rm -f $(TARGET) *.o libmikanos.cpp mikanos_symbols.* mikanos_calls.cpp
+	-rm -f $(TARGET) *.o funcall.asm
