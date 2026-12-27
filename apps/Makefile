@@ -24,4 +24,4 @@ funcall.asm: $(KERNEL) mikanos.h
 
 .PHONY: clean distclean
 clean distclean:
-	-rm -f $(TARGET) *.o funcall.asm
+	-rm -f $(TARGET) *.o funcall.asm mikanos_symbols.txt
